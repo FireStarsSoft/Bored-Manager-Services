@@ -165,7 +165,7 @@ export class Deployer {
         level: 'warning',
         label: `${secretCount} secret value(s) will be stored on each machine`,
         detail:
-          'The agent keeps them at /var/lib/boredagent/credentials.json, mode 0640, unencrypted. They are never returned by its API and are masked in its logs.'
+          'The agent keeps them at /var/lib/boredagent/credentials.json, mode 0600, unencrypted. They are never returned by its API and are masked in its logs.'
       })
     }
 

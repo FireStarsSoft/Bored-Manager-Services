@@ -195,6 +195,13 @@ describe('charts', () => {
 })
 
 describe('the Overview widgets', () => {
+  // The app floats a drag handle and an interval label over a card. Only a titled
+  // section leaves room for them and draws the frame the other cards have.
+  it('the summary is one framed card with a title', () => {
+    const { blocks } = widget('summary')
+    expect(blocks.map((block) => [block.type, 'title' in block ? block.title : undefined])).toEqual([['section', 'Services']])
+  })
+
   it.each((manifest.widgets ?? []).map((entry) => entry.id))('%s stays flat', (id) => {
     // A 300px card has no room for a rail, and one there would be unusable.
     expect(blocksOf(widget(id)).some((block) => block.type === 'subnav')).toBe(false)

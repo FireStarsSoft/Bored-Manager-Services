@@ -1,84 +1,90 @@
 {
   "blocks": [
     {
-      "type": "conditional",
-      "when": {
-        "source": {
-          "kind": "stream",
-          "event": "capabilities",
-          "path": "connected"
-        },
-        "op": "eq",
-        "value": false
-      },
+      "type": "section",
+      "title": "Services",
       "blocks": [
         {
-          "type": "note",
-          "title": "Not connected",
-          "lines": [
-            "Connect to a machine on the fleet's network to see it here."
-          ]
-        }
-      ],
-      "else": [
-        {
-          "type": "pie",
-          "source": {
-            "kind": "stream",
-            "event": "fleet",
-            "path": "counts"
+          "type": "conditional",
+          "when": {
+            "source": {
+              "kind": "stream",
+              "event": "capabilities",
+              "path": "connected"
+            },
+            "op": "eq",
+            "value": false
           },
-          "slices": [
+          "blocks": [
             {
-              "key": "ready",
-              "label": "Agent ready",
-              "status": "ok"
-            },
-            {
-              "key": "noAgent",
-              "label": "No agent",
-              "status": "warn"
-            },
-            {
-              "key": "unreachable",
-              "label": "Unreachable",
-              "status": "bad"
-            },
-            {
-              "key": "unknown",
-              "label": "Not checked",
-              "status": "unknown"
+              "type": "note",
+              "title": "Not connected",
+              "lines": [
+                "Connect to a machine on the fleet's network to see it here."
+              ]
             }
           ],
-          "center": {
-            "key": "total",
-            "label": "Machines"
-          },
-          "emptyText": "No machines yet - add an address range in Module settings."
-        },
-        {
-          "type": "keyValue",
-          "source": {
-            "kind": "stream",
-            "event": "fleet",
-            "path": "counts"
-          },
-          "rows": [
+          "else": [
             {
-              "key": "instancesRunning",
-              "label": "Services running"
+              "type": "pie",
+              "source": {
+                "kind": "stream",
+                "event": "fleet",
+                "path": "counts"
+              },
+              "slices": [
+                {
+                  "key": "ready",
+                  "label": "Agent ready",
+                  "status": "ok"
+                },
+                {
+                  "key": "noAgent",
+                  "label": "No agent",
+                  "status": "warn"
+                },
+                {
+                  "key": "unreachable",
+                  "label": "Unreachable",
+                  "status": "bad"
+                },
+                {
+                  "key": "unknown",
+                  "label": "Not checked",
+                  "status": "unknown"
+                }
+              ],
+              "center": {
+                "key": "total",
+                "label": "Machines"
+              },
+              "emptyText": "No machines yet - add an address range in Module settings."
             },
             {
-              "key": "instancesDegraded",
-              "label": "Degraded"
-            },
-            {
-              "key": "instancesFailed",
-              "label": "Failed"
-            },
-            {
-              "key": "hostsOffline",
-              "label": "Machines with no internet"
+              "type": "keyValue",
+              "source": {
+                "kind": "stream",
+                "event": "fleet",
+                "path": "counts"
+              },
+              "rows": [
+                {
+                  "key": "instancesRunning",
+                  "label": "Services running"
+                },
+                {
+                  "key": "instancesDegraded",
+                  "label": "Degraded"
+                },
+                {
+                  "key": "instancesFailed",
+                  "label": "Failed"
+                },
+                {
+                  "key": "hostsOffline",
+                  "label": "Machines with no internet"
+                }
+              ]
             }
           ]
         }

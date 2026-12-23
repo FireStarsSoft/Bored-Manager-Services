@@ -53,11 +53,10 @@ export interface HostRecord {
   /**
    * The agent's bearer token, as the installer printed it.
    *
-   * **Clear text**, like the SSH passwords in `config.ts`. `ctx` offers no
-   * encryption and the app's own helper is server-private, so the honest thing
-   * is to say so here, in the settings page and in the README rather than to
-   * imply otherwise. It is per machine, which is why it lives in host data
-   * rather than in the shared config.
+   * **Clear text**, like the SSH passwords in `config.ts`. This module does
+   * not use the app's secret storage API. The settings page and README explain
+   * that current behavior. Tokens belong to individual machines, so they live
+   * in host data rather than in the shared config.
    */
   agentToken?: string
   /** What the last detection said. See agent/types.ts for what each word means. */

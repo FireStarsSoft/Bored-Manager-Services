@@ -7,10 +7,9 @@
  * different jump host, and it has to survive reinstalling the module.
  *
  * The passwords in here are stored **in clear text**, and so are the agent
- * tokens in `store.ts`. `ctx` offers no encryption, the app's own AES helper is
- * server-private, and pretending otherwise would be worse than saying so: the
- * settings page and the README both say it, and SSH keys are the recommended
- * way in.
+ * tokens in `store.ts`. This module does not use the app's secret storage API.
+ * The settings page and README describe its current unencrypted storage.
+ * SSH key login avoids saving SSH passwords; it does not encrypt agent tokens.
  */
 import type { ModuleContext } from '@shared/modules'
 import { cidrContains, ipToInt, parseCidr, parseRange, type TargetKind } from './net'

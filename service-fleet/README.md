@@ -1,143 +1,125 @@
 # Services
 
-A fleet of [BoredAgents](../agent/), watched and controlled from one page.
+Discover machines over SSH, install BoredAgent, and manage template-defined
+Docker containers or systemd services through each agent's HTTP API. The
+module collects daily bandwidth, uptime and incident records from those agents.
 
-Point it at an IP range. It finds the machines over SSH, offers to install the
-agent on the ones that do not have it, and from then on drives everything over
-each agent's own API: deploy a service from a JSON template, watch what it is
-doing, and keep a year of daily bandwidth, uptime and incident history for every
-machine.
+## Install and requirements
 
-## How it reaches other machines
+Install **Services** from **Settings → Modules** by entering
+`FireStarsSoft/Bored-Manager-Services`, or use **From file** with
+`service-fleet-<version>.zip` from
+[GitHub Releases](https://github.com/FireStarsSoft/Bored-Manager-Services/releases).
+Services is currently unlisted in the official/catalog list.
+It requires Bored Manager **0.5.0** or newer and is disabled on a fresh install.
 
-`ctx.exec` only ever talks to the one machine the app is connected to, so that
-machine becomes a jump host. Two transports run from there, and the split is the
-whole design:
+The connected machine acts as a **jump host**. It needs `ssh`, `xargs`,
+`base64`, `mktemp` and `curl`; password-based SSH also needs `sshpass`.
+Without `timeout`, the overall sweep timeout still applies but an individual
+unresponsive SSH request can occupy its worker for the whole batch.
+The **Module settings** page reports readiness before a sweep.
 
-| | Used for | Why |
-|---|---|---|
-| **SSH** (`main/fanout.ts`) | finding machines, installing and removing the agent | The only thing that can tell "nothing is at .137" from "a machine is there and refuses the login". Expensive: a session per machine. |
-| **HTTP** (`main/agentfan.ts`) | everything an installed agent can answer | One `curl` per request from the jump host. Stopping twenty containers is twenty requests, not twenty SSH sessions. |
+Each managed machine needs a reachable agent API and an agent token.
+Agent installation has its own preflight requirements; see
+[the BoredAgent guide](https://github.com/FireStarsSoft/Bored-Manager-Services/blob/main/agent/README.md).
 
-Both carry the same three properties, and any edit has to keep them:
+**Upgrading from 1.x:** 2.0 replaces the SSH-only systemd fleet design.
+Address rules carry over; the former watched-unit controls and installer do
+not. Install agents and deploy services from templates for the new workflow.
 
-1. **No secret is ever an argument.** SSH passwords ride stdin into `sshpass -f`;
-   agent tokens go into a `curl --config` file inside a `0700` temp directory.
-   `ps` on either machine shows flags and nothing else.
-2. **Everything has a timeout**, per request and per batch, plus an
-   `AbortSignal` so a cancelled sweep frees the jump host immediately.
-3. **Output is framed and bounded.** `xargs -P` interleaves, so each request
-   writes its own files and the frame is reassembled in ask order. A request is
-   identified by its **index**, not its address - one batch routinely asks the
-   same machine two things.
+## Pages
 
-## Which machines get a card
-
-An address inside a range that nothing answered from is a *candidate*, not a
-machine: it is swept and stays out of the roster. Without that, watching one
-`/24` would draw 249 red cards for addresses nothing has ever lived at.
-
-Three things earn a card: an answer that proves a machine is there (**including**
-one that refuses the login), being named as a single address, or having earned
-one before. Once earned, a card is kept - a machine that stops answering turns
-red rather than disappearing.
-
-| Colour | Means |
+| Page | Purpose |
 |---|---|
-| green | The agent is ready and everything it was asked to run is running. |
-| amber | No agent, an out-of-date agent, a token that was refused, or a degraded service. The machine is fine; the fleet does not fully manage it. |
-| red | Nothing answered, a service failed, or the machine itself reports no internet. |
-| grey | Not checked yet. Never an invented zero. |
+| Fleet | Health wall, summaries and public-address groups |
+| Machines | Discovered machines, agent readiness, installation and removal |
+| Services | Installed instances and lifecycle actions |
+| Templates | Shipped and imported service definitions; deployment checks |
+| Reports | Daily bandwidth, uptime and incidents |
+| Jobs | Cancellable fleet work and per-machine results |
+| Module settings | Target rules, credentials, behaviour and readiness |
 
-`no-agent` is deliberately its own colour: the machine answered, the agent is
-simply not installed, and that is one click away from being fixed.
+The Overview offers **Agent fleet** and **Fleet status wall** widgets.
+
+## Discovery and transport
+
+The SSH probe reads hostname, distribution, agent-unit presence and Docker
+availability. After installation, agent reads and actions use HTTP requests
+made by `curl` on the jump host.
+
+SSH passwords are supplied through stdin and private files rather than
+literal command arguments. Agent bearer tokens use private `curl --config`
+files. Fan-out output is bounded. SSH results are framed by address; HTTP results
+by **request index**, because a batch may ask the same address more than one
+question. Cancellation uses an abort signal. HTTP requests always have a time
+limit; SSH requests have one when the jump host has `timeout`.
+
+An unanswered address inside a range remains a candidate and has no card.
+A response proving presence, an explicit single-address rule, or a previously
+earned card keeps it in the roster. A known machine that stops answering
+remains visible.
+
+| Colour | Meaning |
+|---|---|
+| Green | Agent ready and requested services running |
+| Amber | Missing/outdated agent, refused token or degraded service |
+| Red | Unreachable machine, failed service or reported internet outage |
+| Grey | Not checked yet |
 
 ## Templates
 
-A template is a JSON document describing one service - which containers or
-systemd units it owns, and which values it needs from you. Six ship in
-[`templates/`](templates/): three containers (Honeygain, Pawns.app,
-PacketStream), one native platform under systemd, and two generic shapes to copy.
+Six definitions ship in [`templates/`](templates/): Honeygain, Pawns.app and
+PacketStream containers, a native Pawns.app systemd service, and two generic
+examples. Export, edit and import a shipped template under the same id to
+override it in the user library.
 
-They are validated twice, by two implementations, on purpose. The agent's copy
-is the one that matters - it stands between a JSON document and root on
-somebody's machine. This module's copy (`main/templates/validate.ts`) exists so
-you are told what is wrong *before* it is pushed to fifty machines.
+The module checks a template before deployment; the agent validates it again
+before storing it. Operations use a fixed vocabulary and argv arrays.
+Each `{{field}}` expansion stays one argument. Downloads require a SHA-256;
+write paths must be literal and within the allowed directories.
+A `script` operation can run a shell and therefore requires
+`"privileged": true`. Review those templates before deployment.
+See the [agent contract](https://github.com/FireStarsSoft/Bored-Manager-Services/blob/main/agent/SPEC.md#templates)
+for the validator rules.
 
-What a template can never express:
+## Reports and polling
 
-- **a shell command.** A fixed list of operations, argv only. The one escape
-  hatch, `script`, requires `"privileged": true` and is warned about loudly.
-- **an argument that splits.** `{{field}}` always becomes exactly one argv
-  element, so a password containing a space or a semicolon cannot become two.
-- **an unverified download.** Every `download` needs a `sha256`. It may come
-  from a field - so a generic template can ask you for both - but never absent.
-- **a write outside** `/etc/systemd/system`, `/opt`, `/usr/local/bin` and the
-  module's own directories. Paths are literal; a field cannot build one.
+Agents normally sample service telemetry once a minute and keep daily rows
+for 400 days. The module requests rows newer than its last stored row, so it
+can backfill a collection gap while the agent still has the records.
 
-Editing a shipped template is exporting it, changing it, and importing it under
-the same id. The library then shows it as yours.
+Container bandwidth uses Docker counters. Host-native service bandwidth uses
+TCP socket counters and is a **lower bound**: short-lived connections between
+samples and UDP are missed. Agent responses mark those rows `partial`; fleet
+reports label their fidelity `floor`. An `agent_gap` incident records missing
+measurement time, which counts as neither uptime nor downtime.
 
-## Reports
+The fast `service-fleet` interval refreshes page data from memory. Its slow
+interval runs discovery sweeps; **Manual only** leaves them to explicit
+refreshes. Telemetry collection has a separate interval in module rules.
 
-Each agent measures its own services once a minute and folds each day into one
-row, keeping over a year of them. This module pulls whatever is newer than the
-last row it stored - so being switched off for a week costs nothing, and the
-next collection fetches the week.
+## Credentials and data
 
-**Bandwidth is exact for containers and a floor for host-native services.**
-Docker keeps per-container counters; Linux has no per-process byte counter, so a
-systemd unit's figure is summed from the socket counters `ss` reports for the
-processes in its cgroup. That misses connections which open and close between
-two samples, and UDP entirely. Those rows are flagged `floor` and labelled -
-a lower bound that says so is worth more than a precise-looking number that is
-wrong.
+Services currently stores SSH/sudo passwords in module settings and agent
+tokens in per-host data **without encryption**. It does not use the app's
+encrypted module secret API. Prefer SSH keys and protect the app's data
+directory and backups.
 
-Uptime excludes time the agent itself was not running: that is recorded as an
-`agent_gap` incident rather than counted as perfect uptime.
+Deployed platform credentials live on each agent in
+`/var/lib/boredagent/credentials.json`, mode `0600`. The agent filters API
+responses and masks logs; HTTP transport itself is unencrypted. Restrict the
+agent API to the management network. See the agent guide for configuration.
 
-## Credentials are stored in clear text
+## Source map
 
-SSH passwords, sudo passwords and **agent tokens** are all stored unencrypted -
-the first two in this module's settings, the token per machine in its host data.
-A module has no encryption available to it and pretending otherwise would be
-worse than saying so. SSH keys are the recommended way in; the settings page
-says this too.
-
-The platform credentials you deploy (a Honeygain password, a PacketStream CID)
-are stored by the *agent*, at `/var/lib/boredagent/credentials.json` mode `0640`.
-They are never returned by its API and are masked in every log line it serves.
-
-## What it runs on the target
-
-Two things, and nothing else. The SSH sweep runs a short probe that reads the
-hostname, the distribution, whether a `boredagent` unit exists and whether
-Docker answers - a few hundred bytes, bounded, no unit enumeration. Installing
-the agent runs `agent-install.sh`, which the machine downloads itself and checks
-against a SHA-256 before unpacking.
-
-## Settings it reads
-
-`refresh['service-fleet']` is how often the pages re-read what is already in
-memory. `slowRefresh['service-fleet']` is how often the sweep actually runs -
-"Manual only" is a real choice. Telemetry collection has its own, slower timer,
-set in Rules.
-
-## Files
-
-| File | What |
+| Path | Purpose |
 |---|---|
-| `main/index.ts` | Wires everything and registers every method. |
-| `main/fanout.ts` | The SSH jump-host protocol. |
-| `main/agentfan.ts` | The HTTP fan-out, through `curl`. |
-| `main/hostprobe.ts` | The short script the SSH sweep runs. |
-| `main/sweep.ts` | Two passes - SSH to find, HTTP to ask - and the poller. |
-| `main/roster.ts` | Which addresses are machines, card colour, every table's rows. |
-| `main/agent/` | The pinned release, detection, install and removal. |
-| `main/templates/` | The validator, the library, importing, deploying. |
-| `main/telemetry/` | Pulling daily rows and incidents, and the report queries. |
-| `main/actions.ts` | Instance lifecycle over HTTP. |
-| `main/badges.ts` | One colour per meaning, for every chip. |
-| `main/store.ts` · `main/config.ts` | Per-machine state; what the user typed. |
-| `templates/*.json` | The six templates that ship. |
-| `ui/pages/*.json` | The seven pages. |
+| `main/index.ts` | Activation and method registration |
+| `main/fanout.ts`, `main/agentfan.ts` | SSH and HTTP fan-out |
+| `main/hostprobe.ts`, `main/sweep.ts`, `main/roster.ts` | Discovery and fleet state |
+| `main/agent/` | Agent release pin, detection, install and removal |
+| `main/templates/`, `templates/` | Validation, library, deployment and shipped definitions |
+| `main/telemetry/` | Collection and report queries |
+| `main/actions.ts`, `main/jobs.ts` | Instance actions and fleet jobs |
+| `main/config.ts`, `main/store.ts` | Shared configuration and per-host state |
+| `ui/pages/`, `ui/widgets/` | App-rendered JSON UI specs |
