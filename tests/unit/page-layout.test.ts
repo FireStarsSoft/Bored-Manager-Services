@@ -43,7 +43,9 @@ function walk(blocks: readonly Block[] | undefined): Block[] {
       if (Array.isArray(nested)) out.push(...walk(nested as Block[]))
     }
     if (block.type === 'subnav') {
-      for (const item of block.items) out.push(...walk(item.blocks))
+      for (const item of block.items) {
+        for (const leaf of 'items' in item ? item.items : [item]) out.push(...walk(leaf.blocks))
+      }
     }
   }
   return out
