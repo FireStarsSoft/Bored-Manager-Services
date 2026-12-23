@@ -1,9 +1,8 @@
-"""The two probes, each one process, each finishing inside its own tick.
+"""Bounded reachability and public-IP probes for the monitor's separate loops.
 
-Every probe here is bounded below the monitor's interval on purpose. The loops
-run one probe per second, and a probe that can outlive its tick would make the
-pool rotate slower than it claims to - so `ping -W 1` and `dig +time=1 +tries=1`
-are not tuning, they are what keeps "one target per second" true.
+Each loop waits its configured interval before starting a probe. The command
+and process deadlines bound probe duration, which adds to the loop interval;
+the monitor does not promise one completed probe per wall-clock second.
 """
 
 from __future__ import annotations
@@ -54,7 +53,7 @@ class IpSample:
 
 
 async def _run(argv: list[str], timeout: float) -> tuple[int, str]:
-    """One subprocess, killed rather than allowed to overrun its tick."""
+    """Run one subprocess; kill and reap it when its process timeout expires."""
     try:
         process = await asyncio.create_subprocess_exec(
             *argv,
@@ -69,7 +68,7 @@ async def _run(argv: list[str], timeout: float) -> tuple[int, str]:
         stdout, _ = await asyncio.wait_for(process.communicate(), timeout=timeout)
     except asyncio.TimeoutError:
         process.kill()
-        # Reap it, or the event loop collects zombies one per second.
+        # Reap it so repeated probes do not leave zombie processes.
         try:
             await process.wait()
         except ProcessLookupError:
@@ -89,7 +88,7 @@ def parse_rtt(output: str) -> float | None:
 
 
 async def ping_once(target: str, now_ms: int, timeout_s: float = 1.0) -> PingSample:
-    """One ICMP echo. `-c 1 -W 1` so it cannot outlive its tick."""
+    """One ICMP echo, bounded by command and process timeouts."""
     whole = max(1, int(round(timeout_s)))
     code, output = await _run(
         ["ping", "-4", "-n", "-c", "1", "-W", str(whole), target], timeout=timeout_s + 0.5

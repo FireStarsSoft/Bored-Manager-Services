@@ -65,7 +65,7 @@ class NetConfig:
     #: Samples considered when deciding online/offline. Offline needs the whole
     #: window to fail, so one operator blocking ICMP is not an outage.
     offline_window: int = 5
-    #: Ring-buffer length, per kind. 300 at 1s is five minutes.
+    #: Ring-buffer length per kind; elapsed span includes delays and probe time.
     history_size: int = 300
     #: Least time between HTTP fallbacks, used only when a whole DNS round failed.
     http_ip_fallback_s: float = 15.0

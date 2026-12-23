@@ -1,14 +1,13 @@
-"""Two independent one-second loops: is there internet, and what is our address.
+"""Independent reachability and public-IP loops with a delay between probes.
 
 Independent on purpose. Reachability and public IP fail for different reasons
 and at different rates, and a single loop doing both would either halve the
 rotation of each pool or make one wait on the other's timeout.
 
-Each loop runs **one** probe per tick and moves to the next entry in its pool.
-That is what makes an outage distinguishable from one operator having a bad
-day: over seven seconds the ping loop has asked Cloudflare, Google, Quad9 and
-OpenDNS, so "everything failed" means something, where "8.8.8.8 failed" would
-not.
+Each loop waits the configured interval (one second by default), runs one
+bounded probe, then moves to the next entry in its pool. Probe duration adds
+to the interval. Rotating through multiple operators helps distinguish an
+outage from an individual target failing or blocking ICMP.
 """
 
 from __future__ import annotations

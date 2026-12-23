@@ -27,13 +27,12 @@ socket = "unix:///var/run/docker.sock"
 [logs]
 # Ceiling on `tail`. A client asking for more gets this many.
 max_tail = 5000
-# Mask secrets in every log line before it leaves the process. Turning this off
-# means a stored password can appear in an API response.
+# Reserved. Secrets are masked in every log line whatever this is set to.
 redact = true
 
 [net]
-# One probe per tick, per loop. Two loops - reachability and public address -
-# run independently, so each pool rotates once every len(pool) seconds.
+# Seconds each loop waits before its next probe. Two loops - reachability and
+# public address - run independently; probe time adds to this delay.
 interval_s = 1
 ping_timeout_s = 1
 
@@ -42,8 +41,8 @@ ping_timeout_s = 1
 # it is offline - so one operator blocking ICMP does not read as an outage.
 offline_window = 5
 
-# Ring buffer per kind, in samples. 300 at one second is five minutes, which is
-# what /v1/net/history can serve. Longer horizons come from telemetry.
+# Ring buffer per kind, in samples, served by /v1/net/history. Its time span
+# depends on the configured delay and probe duration; telemetry covers longer horizons.
 history_size = 300
 
 # Least time between HTTP fallbacks, used only when an entire DNS round failed.
