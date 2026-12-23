@@ -26,11 +26,16 @@ jobs:
       - name: Check the installer parses
         run: bash -n agent/install/agent-install.sh
       # The unit file is the other thing that has to be right on a machine
-      # nobody here can watch. systemd can verify one without installing it.
+      # nobody here can watch. systemd can verify one without installing it, but
+      # it refuses a unit whose program does not exist, so an empty stand-in
+      # takes the place of the interpreter that agent-install.sh creates. Without
+      # --recursive-errors a misspelt key or value is only a warning; "no" keeps
+      # the check to this unit, not the runner's own.
       - name: Check the systemd unit parses
         run: |
+          sudo install -D -m 755 /dev/null /opt/boredagent/venv/bin/python
           sudo cp agent/systemd/boredagent.service /etc/systemd/system/boredagent-check.service
-          sudo systemd-analyze verify /etc/systemd/system/boredagent-check.service
+          sudo systemd-analyze verify --recursive-errors=no /etc/systemd/system/boredagent-check.service
           sudo rm -f /etc/systemd/system/boredagent-check.service
       - run: npm ci
       - run: npm run agent:pack
