@@ -209,7 +209,7 @@ export class TargetEditor {
         level: 'warning',
         label: 'Passwords for this address are stored in clear text',
         detail:
-          'They go into data/user-settings/module-config/service-fleet.json on this server, unencrypted, because a module has no way to encrypt them. An SSH key leaves nothing to store.'
+          'This module stores them unencrypted in data/user-settings/module-config/service-fleet.json on this server. SSH key login avoids saving SSH passwords; agent tokens are still stored unencrypted in per-machine data.'
       })
     }
     if (auth === 'password') {

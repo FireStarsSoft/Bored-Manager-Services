@@ -220,8 +220,8 @@
                       "type": "note",
                       "title": "Passwords here are stored in clear text",
                       "lines": [
-                        "A module cannot encrypt anything - the app offers it no way to - and pretending otherwise would be worse than saying so. They sit in this module's settings file on the server.",
-                        "Agent tokens are stored the same way, per machine. If that is not acceptable for your network, use SSH keys: set the login to \"key\" and give a path to a private key that lives on the machine you are connected to."
+                        "This module currently stores passwords unencrypted in its settings file on the server.",
+                        "Agent tokens are also stored unencrypted in per-machine data. SSH key login avoids saving SSH passwords; it does not encrypt agent tokens. To use a key, choose \"key\" and provide a private-key path on the machine you are connected to."
                       ],
                       "tone": "warning"
                     },
@@ -612,7 +612,7 @@
                           "type": "note",
                           "title": "What this module installs",
                           "lines": [
-                            "BoredAgent: a small daemon that runs your services, watches the connection once a second, and keeps a year of daily figures. It runs as its own user, not as root.",
+                            "BoredAgent: a small daemon that runs your services, monitors the connection with a configurable delay between probes (one second by default), and keeps daily figures for 400 days by default. Each probe also takes time to complete. It runs as its own user, not as root.",
                             "The version and hash below are what this build of the module was made against. Installing checks the download against that hash on the target machine itself, and refuses if it does not match."
                           ]
                         }

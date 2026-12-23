@@ -1,6 +1,6 @@
 {
   "name": "bored-manager-services",
-  "description": "Services module for Bored Manager - systemd services across every machine in an IP range: status wall, bulk start/stop/restart and bulk install",
+  "description": "Services module for Bored Manager: SSH discovery, BoredAgent installation, template-based service management and fleet telemetry",
   "type": "module",
   "private": true,
   "license": "Apache-2.0",

@@ -310,7 +310,7 @@
                           "type": "note",
                           "title": "What uptime means here",
                           "lines": [
-                            "The share of the day an agent could reach the internet, measured by its own probe once a second against four different operators.",
+                            "The share of the day an agent could reach the internet, measured by probes rotating through the configured targets (four operators by default). Each probe runs after the configured delay, which defaults to one second, and takes additional time to complete.",
                             "Time the agent was not running at all counts as neither up nor down - it is recorded as a gap, on the Incidents tab, rather than silently counted as perfect uptime."
                           ]
                         }
